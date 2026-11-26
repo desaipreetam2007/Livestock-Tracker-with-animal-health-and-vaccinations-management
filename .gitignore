@@ -2,6 +2,7 @@
 node_modules/
 
 # Environment variables and secrets
+cookies.txt
 .env
 .env.*
 !.env.example

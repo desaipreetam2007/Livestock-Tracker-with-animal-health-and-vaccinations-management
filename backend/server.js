@@ -21,7 +21,8 @@ const SQLiteStore = require("connect-sqlite3")(session);
 app.use(session({
     store: new SQLiteStore({
         db: "sessions.db",
-        dir: "./"
+        dir: "./",
+        clear_interval: 15 * 60 * 1000//deletes/cleans the session id after it expires
     }),
     secret: process.env.SESSION_SECRET,
     resave: false,
@@ -31,6 +32,23 @@ app.use(session({
         maxAge: 24 * 60 * 60 * 1000
     }
 }));
+//checks whether the user login has access to the resources 
+function isAuthenticated(req, res, next) {
+    if (!req.session || !req.session.userId) {
+        return res.status(401).json({
+            message: "Please log in to access this resource."
+        });
+    }
+
+    next();
+}
+//endpoint/route just for testing sake to verify if the usee has a valid session id 
+app.get("/api/auth/test", isAuthenticated, (req, res) => {
+    res.json({
+        message: "You are authenticated!",
+        userId: req.session.userId
+    });
+});
 //user registration route/endpoint  
 app.post("/api/auth/register", async (req, res) => {
 
@@ -108,6 +126,8 @@ app.post("/api/auth/login", async (req, res) => {
             });
         }
 
+
+
         // Compare the entered password with the stored hash.
         const passwordMatches = await bcrypt.compare(
             password,
@@ -119,6 +139,8 @@ app.post("/api/auth/login", async (req, res) => {
                 message: "Invalid email or password."
             });
         }
+
+        req.session.userId = user.id;
 
         // Login successful for now.
         return res.status(200).json({
@@ -134,6 +156,46 @@ app.post("/api/auth/login", async (req, res) => {
             message: "Something went wrong during login."
         });
     }
+});
+//User Logout route
+app.post("/api/auth/logout", (req, res) => {
+
+    req.session.destroy((err) => {
+
+        if (err) {
+            console.error(err);
+
+            return res.status(500).json({
+                message: "Logout failed."
+            });
+        }
+
+        res.clearCookie("connect.sid");
+
+        return res.status(200).json({
+            message: "Logged out successfully!"
+        });
+    });
+
+});
+//to verify if the user has the valid session id or not and to retrive the user's information
+app.get("/api/auth/me", isAuthenticated, (req, res) => {
+
+    const user = db.prepare(`
+        SELECT id, name, email
+        FROM users
+        WHERE id = ?
+    `).get(req.session.userId);
+
+    if (!user) {
+        return res.status(401).json({
+            message: "User account not found."
+        });
+    }
+
+    return res.status(200).json({
+        user: user
+    });
 });
 //To get all the animals
 app.get("/api/animals", (req, res) => {
