@@ -198,16 +198,22 @@ app.get("/api/auth/me", isAuthenticated, (req, res) => {
     });
 });
 //To get all the animals
-app.get("/api/animals", (req, res) => {
-    const animals = db.prepare(`Select * FROM animals WHERE is_active=1`).all();
-    res.json(animals);
-});
-// To get all deleted animals
-app.get("/api/animals/trash", (req, res) => {
+app.get("/api/animals", isAuthenticated, (req, res) => {
+
     const animals = db.prepare(`
         SELECT * FROM animals
-        WHERE is_active = 0
-    `).all();
+        WHERE is_active = 1 AND user_id = ?
+    `).all(req.session.userId);
+
+    res.json(animals);
+});
+// Get all deleted animals belonging to the logged-in user
+app.get("/api/animals/trash", isAuthenticated, (req, res) => {
+
+    const animals = db.prepare(`
+        SELECT * FROM animals
+        WHERE is_active = 0 AND user_id = ?
+    `).all(req.session.userId);
 
     res.json(animals);
 });
@@ -222,8 +228,8 @@ app.get("/api/animals/:id", (req, res) => {
     }
 
     const animal = db.prepare(
-        `SELECT * FROM animals WHERE id = ? AND is_active=1`
-    ).get(id);
+        `SELECT * FROM animals WHERE id = ? AND is_active=1 AND user_id=?`
+    ).get(id,req.session.userId);
 
     if (!animal) {
         return res.status(404).json({
@@ -236,7 +242,8 @@ app.get("/api/animals/:id", (req, res) => {
 
 
 //To Add a animal
-app.post("/api/animals", (req, res) => {
+// Add an animal for the logged-in user
+app.post("/api/animals", isAuthenticated, (req, res) => {
 
     const { name, type, breed } = req.body;
 
@@ -253,19 +260,25 @@ app.post("/api/animals", (req, res) => {
 
     // Create a new animal
     const result = db.prepare(`
-        INSERT INTO animals(name,type,breed)
-        VALUES (?,?,?)
-        `).run(name.trim(), type.trim(), breed.trim());
+        INSERT INTO animals (name, type, breed, user_id)
+        VALUES (?, ?, ?, ?)
+    `).run(
+        name.trim(),
+        type.trim(),
+        breed.trim(),
+        req.session.userId
+    );
 
     res.status(201).json({
-        message: "Animal added sucessfully!",
+        message: "Animal added successfully!",
         id: result.lastInsertRowid
     });
 });
 
 
 //To update the existing animal
-app.patch("/api/animals/:id", (req, res) => {
+// Update an animal belonging to the logged-in user
+app.patch("/api/animals/:id", isAuthenticated, (req, res) => {
     const id = Number(req.params.id);
     const { name, type, breed } = req.body;
 
@@ -288,8 +301,14 @@ app.patch("/api/animals/:id", (req, res) => {
     const result = db.prepare(`
         UPDATE animals
         SET name = ?, type = ?, breed = ?
-        WHERE id = ? AND is_active=1
-    `).run(name.trim(), type.trim(), breed.trim(), id);
+        WHERE id = ? AND is_active = 1 AND user_id = ?
+    `).run(
+        name.trim(),
+        type.trim(),
+        breed.trim(),
+        id,
+        req.session.userId
+    );
 
     if (result.changes === 0) {
         return res.status(404).json({
@@ -304,7 +323,8 @@ app.patch("/api/animals/:id", (req, res) => {
 
 
 //To delete a animal
-app.delete("/api/animals/:id", (req, res) => {
+// Soft delete an animal belonging to the logged-in user
+app.delete("/api/animals/:id", isAuthenticated, (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
@@ -316,8 +336,8 @@ app.delete("/api/animals/:id", (req, res) => {
     const result = db.prepare(`
         UPDATE animals
         SET is_active = 0
-        WHERE id = ? AND is_active = 1
-    `).run(id);
+        WHERE id = ? AND is_active = 1 AND user_id = ?
+    `).run(id, req.session.userId);
 
     if (result.changes === 0) {
         return res.status(404).json({
@@ -330,7 +350,7 @@ app.delete("/api/animals/:id", (req, res) => {
     });
 });
 // To restore a deleted animal
-app.patch("/api/animals/:id/restore", (req, res) => {
+app.patch("/api/animals/:id/restore", isAuthenticated, (req, res) => {
     const id = Number(req.params.id);
 
     if (!Number.isInteger(id) || id <= 0) {
@@ -342,8 +362,8 @@ app.patch("/api/animals/:id/restore", (req, res) => {
     const result = db.prepare(`
         UPDATE animals
         SET is_active = 1
-        WHERE id = ? AND is_active = 0
-    `).run(id);
+        WHERE id = ? AND is_active = 0 AND user_id = ?
+    `).run(id, req.session.userId);
 
     if (result.changes === 0) {
         return res.status(404).json({
@@ -356,8 +376,9 @@ app.patch("/api/animals/:id/restore", (req, res) => {
     });
 });
 // Permanently delete an animal and its related records.
-app.delete("/api/animals/:id/permanent", (req, res) => {
+app.delete("/api/animals/:id/permanent", isAuthenticated, (req, res) => {
     const id = Number(req.params.id);
+    const userId = req.session.userId;
 
     if (!Number.isInteger(id) || id <= 0) {
         return res.status(400).json({
@@ -368,11 +389,11 @@ app.delete("/api/animals/:id/permanent", (req, res) => {
     try {
         const deleteAnimal = db.transaction(() => {
 
-            // Check whether the animal exists.
+            // Check whether the animal belongs to the logged-in user.
             const animal = db.prepare(`
                 SELECT id FROM animals
-                WHERE id = ? AND is_active = 0
-            `).get(id);
+                WHERE id = ? AND is_active = 0 AND user_id = ?
+            `).get(id, userId);
 
             if (!animal) {
                 throw new Error("Deleted animal not found.");
@@ -393,8 +414,8 @@ app.delete("/api/animals/:id/permanent", (req, res) => {
             // Permanently delete the animal.
             db.prepare(`
                 DELETE FROM animals
-                WHERE id = ?
-            `).run(id);
+                WHERE id = ? AND user_id = ?
+            `).run(id, userId);
         });
 
         deleteAnimal();
@@ -417,8 +438,8 @@ app.delete("/api/animals/:id/permanent", (req, res) => {
         });
     }
 });
-//To get/retrieve the animal heath records
-app.get("/api/animals/:id/health-records", (req, res) => {
+// To get/retrieve an animal's health records
+app.get("/api/animals/:id/health-records", isAuthenticated, (req, res) => {
     const animalId = Number(req.params.id);
 
     if (!Number.isInteger(animalId) || animalId <= 0) {
@@ -427,10 +448,13 @@ app.get("/api/animals/:id/health-records", (req, res) => {
         });
     }
 
+    // Verify ownership of the animal.
     const animal = db.prepare(`
         SELECT id FROM animals
-        WHERE id = ? AND is_active = 1
-    `).get(animalId);
+        WHERE id = ?
+        AND is_active = 1
+        AND user_id = ?
+    `).get(animalId, req.session.userId);
 
     if (!animal) {
         return res.status(404).json({
@@ -442,7 +466,7 @@ app.get("/api/animals/:id/health-records", (req, res) => {
         SELECT *
         FROM health_records
         WHERE animal_id = ?
-        AND is_active=1
+        AND is_active = 1
         ORDER BY record_date DESC, id DESC
     `).all(animalId);
 
@@ -451,7 +475,7 @@ app.get("/api/animals/:id/health-records", (req, res) => {
 
 
 //Adding healh records for each animal
-app.post("/api/animals/:id/health-records", (req, res) => {
+app.post("/api/animals/:id/health-records",isAuthenticated, (req, res) => {
     // 1. Get the animal ID from the URL
     const animalId = Number(req.params.id);
 
@@ -465,8 +489,8 @@ app.post("/api/animals/:id/health-records", (req, res) => {
     // 3. Check whether the animal exists and is active
     const animal = db.prepare(`
     SELECT id FROM animals
-    WHERE id = ? AND is_active = 1
-  `).get(animalId);
+    WHERE id = ? AND is_active = 1 AND user_id=?
+  `).get(animalId,req.session.userId);
 
     if (!animal) {
         return res.status(404).json({
@@ -540,7 +564,7 @@ app.post("/api/animals/:id/health-records", (req, res) => {
 
 
 //to update existing health-records
-app.patch("/api/health-records/:id", (req, res) => {
+app.patch("/api/health-records/:id",isAuthenticated, (req, res) => {
 
     const recordId = Number(req.params.id);
 
@@ -557,7 +581,8 @@ app.patch("/api/health-records/:id", (req, res) => {
     ON health_records.animal_id = animals.id
     WHERE health_records.id = ?
     AND animals.is_active = 1
-`).get(recordId);
+    AND user_id=?
+`).get(recordId,req.session.userId);
 
     if (!existingRecord) {
         return res.status(404).json({
@@ -607,20 +632,18 @@ app.patch("/api/health-records/:id", (req, res) => {
     });
 });
 
-//To delete an animal's health record
-app.delete("/api/health-records/:id", (req, res) => {
+// To delete an animal's health record
+app.delete("/api/health-records/:id", isAuthenticated, (req, res) => {
 
-    // 1. Get health record ID
     const recordId = Number(req.params.id);
 
-    // 2. Validate ID
     if (!Number.isInteger(recordId) || recordId <= 0) {
         return res.status(400).json({
             message: "Invalid health record ID."
         });
     }
 
-    // 3. Check whether record exists and its animal is active
+    // Check whether the record belongs to the logged-in user.
     const existingRecord = db.prepare(`
         SELECT health_records.id
         FROM health_records
@@ -628,7 +651,9 @@ app.delete("/api/health-records/:id", (req, res) => {
         ON health_records.animal_id = animals.id
         WHERE health_records.id = ?
         AND animals.is_active = 1
-    `).get(recordId);
+        AND animals.user_id = ?
+        AND health_records.is_active = 1
+    `).get(recordId, req.session.userId);
 
     if (!existingRecord) {
         return res.status(404).json({
@@ -636,21 +661,25 @@ app.delete("/api/health-records/:id", (req, res) => {
         });
     }
 
-    // 4. Delete the health record
+    // Delete only if the parent animal belongs to this user.
     db.prepare(`
         UPDATE health_records
-        SET is_active=0
+        SET is_active = 0
         WHERE id = ?
-    `).run(recordId);
+        AND EXISTS (
+            SELECT 1 FROM animals
+            WHERE animals.id = health_records.animal_id
+            AND animals.user_id = ?
+        )
+    `).run(recordId, req.session.userId);
 
-    // 5. Send response
     res.json({
         message: "Health record deleted successfully.",
         id: recordId
     });
 });
-//to see an animal's health record to trash
-app.get("/api/animals/:id/health-records/trash", (req, res) => {
+// To see an animal's health records in trash
+app.get("/api/animals/:id/health-records/trash", isAuthenticated, (req, res) => {
     const animalId = Number(req.params.id);
 
     if (!Number.isInteger(animalId) || animalId <= 0) {
@@ -659,10 +688,13 @@ app.get("/api/animals/:id/health-records/trash", (req, res) => {
         });
     }
 
+    // Verify that the animal belongs to the logged-in user.
     const animal = db.prepare(`
         SELECT id FROM animals
-        WHERE id = ? AND is_active = 1
-    `).get(animalId);
+        WHERE id = ?
+        AND is_active = 1
+        AND user_id = ?
+    `).get(animalId, req.session.userId);
 
     if (!animal) {
         return res.status(404).json({
@@ -682,7 +714,7 @@ app.get("/api/animals/:id/health-records/trash", (req, res) => {
 });
 
 //to restore an animal's health record
-app.patch("/api/health-records/:id/restore", (req, res) => {
+app.patch("/api/health-records/:id/restore",isAuthenticated, (req, res) => {
     const recordId = Number(req.params.id);
 
     if (!Number.isInteger(recordId) || recordId <= 0) {
@@ -699,7 +731,8 @@ app.patch("/api/health-records/:id/restore", (req, res) => {
         WHERE health_records.id = ?
         AND animals.is_active = 1
         AND health_records.is_active = 0
-    `).get(recordId);
+        AND user_id=?
+    `).get(recordId,req.session.userId);
 
     if (!existingRecord) {
         return res.status(404).json({

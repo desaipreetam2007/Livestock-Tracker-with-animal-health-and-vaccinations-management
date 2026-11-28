@@ -8,7 +8,30 @@
 const animalForm = document.querySelector("#animalForm");
 const message = document.querySelector("#message");
 // Express backend address. Update this IP if the Mac joins a different network.
-const API_BASE_URL = "http://192.168.0.159:3000";
+const API_BASE_URL = "http://127.0.0.1:3000";
+//to check whether the user is logged in or not 
+async function checkSession() {
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/auth/me`,
+            {
+                credentials: "include"
+            }
+        );
+
+        if (!response.ok) {
+            window.location.href = "login.html";
+            return false;
+        }
+
+        return true;
+
+    } catch (error) {
+        console.error("Session check failed:", error);
+        window.location.href = "login.html";
+        return false;
+    }
+}
 
 // Intercept submission to send JSON to the backend without reloading the page.
 animalForm.addEventListener("submit", async (event) => {
@@ -24,6 +47,7 @@ animalForm.addEventListener("submit", async (event) => {
             `${API_BASE_URL}/api/animals`,
             {
                 method: "POST",
+                credentials: "include",
 
                 headers: {
                     "Content-Type": "application/json"
@@ -48,6 +72,7 @@ animalForm.addEventListener("submit", async (event) => {
         console.log("Created animal:", data.animal);
 
         animalForm.reset();
+        await loadAnimals();
 
     } catch (error) {
         message.textContent = error.message;
@@ -77,7 +102,9 @@ async function loadVaccinationOverview() {
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/vaccinations/overview`
+            `${API_BASE_URL}/api/vaccinations/overview`, {
+            credentials: "include"
+        }
         );
 
         const animals = await response.json();
@@ -195,7 +222,9 @@ async function loadAnimals() {
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/animals`
+            `${API_BASE_URL}/api/animals`, {
+            credentials: "include"
+        }
         );
 
         const animals = await response.json();
@@ -257,7 +286,8 @@ async function loadAnimals() {
                     const response = await fetch(
                         `${API_BASE_URL}/api/animals/${animal.id}`,
                         {
-                            method: "DELETE"
+                            method: "DELETE",
+                            credentials: "include"
                         }
                     );
 
@@ -453,6 +483,7 @@ async function loadAnimals() {
                         `${API_BASE_URL}/api/animals/${animal.id}/health-records`,
                         {
                             method: "POST",
+                            credentials: "include",
                             headers: {
                                 "Content-Type": "application/json"
                             },
@@ -501,6 +532,7 @@ async function loadAnimals() {
                         `${API_BASE_URL}/api/animals/${animal.id}/vaccinations`,
                         {
                             method: "POST",
+                            credentials: "include",
                             headers: {
                                 "Content-Type": "application/json"
                             },
@@ -643,6 +675,7 @@ async function loadAnimals() {
                             `${API_BASE_URL}/api/animals/${animal.id}`,
                             {
                                 method: "PATCH",
+                                credentials: "include",
                                 headers: {
                                     "Content-Type": "application/json"
                                 },
@@ -765,8 +798,9 @@ async function loadAnimalTrash() {
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/animals/trash`
-        );
+            `${API_BASE_URL}/api/animals/trash`, {
+            credentials: "include",
+        });
 
         const animals = await response.json();
 
@@ -806,9 +840,9 @@ async function loadAnimalTrash() {
             restoreButton.textContent = "Restore";
 
             //Button used to permenantly delete an animal
-            const permanentDelete=document.createElement("button");
-            permanentDelete.type="button";
-            permanentDelete.textContent="Delete Permenantly";
+            const permanentDelete = document.createElement("button");
+            permanentDelete.type = "button";
+            permanentDelete.textContent = "Delete Permenantly";
 
             // Restore the animal when the button is clicked.
             restoreButton.addEventListener("click", async () => {
@@ -826,7 +860,8 @@ async function loadAnimalTrash() {
                     const response = await fetch(
                         `${API_BASE_URL}/api/animals/${animal.id}/restore`,
                         {
-                            method: "PATCH"
+                            method: "PATCH",
+                            credentials: "include"
                         }
                     );
 
@@ -853,25 +888,26 @@ async function loadAnimalTrash() {
                 }
             });
             //Delete the Animal Permenently when the button is clicked.
-            permanentDelete.addEventListener("click", async ()=>{
-                const confirmed=confirm(`Are you sure you want to delete ${animal.name}?`);
+            permanentDelete.addEventListener("click", async () => {
+                const confirmed = confirm(`Are you sure you want to delete ${animal.name}?`);
 
-                if(!confirmed){
+                if (!confirmed) {
                     return;
                 }
                 permanentDelete.disabled.true;
-                permanentDelete.textContent="Deleting";
+                permanentDelete.textContent = "Deleting";
 
-                try{
-                    const response=await fetch(`${API_BASE_URL}/api/animals/${animal.id}/permanent`,
+                try {
+                    const response = await fetch(`${API_BASE_URL}/api/animals/${animal.id}/permanent`,
                         {
-                            method:"DELETE"
+                            method: "DELETE",
+                            credentials: "include"
                         }
                     );
 
-                    const result=await response.json();
+                    const result = await response.json();
 
-                    if(!response.ok){
+                    if (!response.ok) {
                         throw new Error(result.message || "Failed to Delete the Animal Permanently!");
                     }
                     alert(`Succesfully Deleted ${animal.name}!`);
@@ -881,16 +917,16 @@ async function loadAnimalTrash() {
                     loadAnimalTrash();
 
                 }
-                catch(error){
+                catch (error) {
                     console.error(error);
                     alert(error.message);
 
-                    permanentDelete.disabled=false;
-                    permanentDelete.textContent="Delete Permenently";
+                    permanentDelete.disabled = false;
+                    permanentDelete.textContent = "Delete Permenently";
                 }
             });
 
-            card.append(animalName, animalDetails, restoreButton,permanentDelete);
+            card.append(animalName, animalDetails, restoreButton, permanentDelete);
             animalTrashContainer.append(card);
         }
 
@@ -909,7 +945,9 @@ async function loadAnimalDetails(id, detailsContainer) {
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/animals/${id}`
+            `${API_BASE_URL}/api/animals/${id}`, {
+            credentials: "include"
+        }
         );
 
         const animal = await response.json();
@@ -958,7 +996,9 @@ async function loadHealthRecords(animalId, healthContainer) {
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/animals/${animalId}/health-records`
+            `${API_BASE_URL}/api/animals/${animalId}/health-records`, {
+            credentials: "include"
+        }
         );
 
         const records = await response.json();
@@ -1039,7 +1079,8 @@ async function loadHealthRecords(animalId, healthContainer) {
                         const response = await fetch(
                             `${API_BASE_URL}/api/health-records/${record.id}`,
                             {
-                                method: "DELETE"
+                                method: "DELETE",
+
                             }
                         );
 
@@ -1141,6 +1182,7 @@ async function loadHealthRecords(animalId, healthContainer) {
                             `${API_BASE_URL}/api/health-records/${record.id}`,
                             {
                                 method: "PATCH",
+                                credentials: "include",
                                 headers: {
                                     "Content-Type": "application/json"
                                 },
@@ -1197,7 +1239,9 @@ async function loadHealthTrash(animalId, trashContainer, healthContainer) {
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/animals/${animalId}/health-records/trash`
+            `${API_BASE_URL}/api/animals/${animalId}/health-records/trash`, {
+            credentials: "include"
+        }
         );
 
         const records = await response.json();
@@ -1257,7 +1301,8 @@ async function loadHealthTrash(animalId, trashContainer, healthContainer) {
                     const response = await fetch(
                         `${API_BASE_URL}/api/health-records/${record.id}/restore`,
                         {
-                            method: "PATCH"
+                            method: "PATCH",
+                            credentials: "include"
                         }
                     );
 
@@ -1312,7 +1357,9 @@ async function loadVaccinationRecords(animalId, vaccinationContainer) {
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/animals/${animalId}/vaccinations`
+            `${API_BASE_URL}/api/animals/${animalId}/vaccinations`, {
+            credentials: "include"
+        }
         );
 
         const records = await response.json();
@@ -1398,7 +1445,8 @@ async function loadVaccinationRecords(animalId, vaccinationContainer) {
                         const response = await fetch(
                             `${API_BASE_URL}/api/vaccinations/${record.id}`,
                             {
-                                method: "DELETE"
+                                method: "DELETE",
+                                credentials: "include"
                             }
                         );
 
@@ -1503,6 +1551,7 @@ async function loadVaccinationRecords(animalId, vaccinationContainer) {
                             `${API_BASE_URL}/api/vaccinations/${record.id}`,
                             {
                                 method: "PATCH",
+                                credentials: "include",
                                 headers: {
                                     "Content-Type": "application/json"
                                 },
@@ -1566,7 +1615,9 @@ async function loadVaccinationTrashRecords(
 
     try {
         const response = await fetch(
-            `${API_BASE_URL}/api/animals/${animalID}/vaccinations/trash`
+            `${API_BASE_URL}/api/animals/${animalID}/vaccinations/trash`, {
+            credentials: "include"
+        }
         );
 
         const records = await response.json();
@@ -1629,7 +1680,8 @@ async function loadVaccinationTrashRecords(
                     const response = await fetch(
                         `${API_BASE_URL}/api/vaccination_records/${record.id}/restore`,
                         {
-                            method: "PATCH"
+                            method: "PATCH",
+                            credentials: "include"
                         }
                     );
 
@@ -1677,3 +1729,37 @@ async function loadVaccinationTrashRecords(
         trashContainer.textContent = `Error: ${error.message}`;
     }
 }
+//js logic to logout 
+const logoutBtn = document.getElementById("logoutBtn");
+
+logoutBtn.addEventListener("click", async () => {
+
+    const confirmed = confirm(
+        "Are you sure you want to Logout?"
+    );
+
+    if (!confirmed) {
+        return;
+    }
+    try {
+        const response = await fetch(
+            `${API_BASE_URL}/api/auth/logout`,
+            {
+                method: "POST",
+                credentials: "include"
+            }
+        );
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.message || "Logout failed.");
+        }
+
+        window.location.href = "login.html";
+
+    } catch (error) {
+        console.error("Logout error:", error);
+        alert(error.message);
+    }
+});
