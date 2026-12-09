@@ -4,81 +4,192 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Livestock Tracker</title>
+    <title>Dashboard | Livestock Tracker</title>
+    <link rel="stylesheet" href="style.css">
 </head>
 
-<body>
+<body class="dashboard-page">
 
-    <h1>Livestock Health Tracker</h1>
+    <div class="dashboard-layout">
 
-    <h2>Register an Animal</h2>
+        <!-- SIDEBAR -->
+        <aside class="sidebar">
+            <div class="sidebar-brand">
+                <div class="brand-icon">🌿</div>
+                <span>Livestock Tracker</span>
+            </div>
 
-    <form id="animalForm">
+            <p class="sidebar-label">MENU</p>
 
-        <label for="name">Animal Name:</label>
-        <input type="text" id="name" required>
-        <br><br>
+            <nav class="sidebar-nav">
+                <a href="#overview" class="nav-link active">
+                    <span>⌂</span> Overview
+                </a>
 
-        <label for="type">Animal Type:</label>
-        <select id="type" required>
-            <option value="">Select type</option>
-            <option value="Cow">Cow</option>
-            <option value="Buffalo">Buffalo</option>
-            <option value="Goat">Goat</option>
-            <option value="Sheep">Sheep</option>
-        </select>
-        <br><br>
+                <a href="#register-section" class="nav-link">
+                    <span>＋</span> Register Animal
+                </a>
 
-        <label for="breed">Breed:</label>
-        <input type="text" id="breed" required>
-        <br><br>
+                <a href="#animals-section" class="nav-link">
+                    <span>🐄</span> Animal Management
+                </a>
 
-        <button type="submit">Register Animal</button>
+                <a href="#vaccinations-section" class="nav-link">
+                    <span>✚</span> Vaccinations
+                </a>
+            </nav>
 
-    </form>
+            <div class="sidebar-footer">
+                <p>Livestock Management</p>
+                <span>Simple management. Better care.</span>
+            </div>
+        </aside>
 
-    <p id="message"></p>
+        <!-- MAIN CONTENT -->
+        <main class="dashboard-main">
 
+            <!-- TOP BAR -->
+            <header class="dashboard-topbar">
+                <div>
+                    <p class="eyebrow">LIVESTOCK MANAGEMENT</p>
+                    <h1>Dashboard</h1>
+                </div>
 
-    <hr>
+                <div class="profile-container">
+                    <button id="profileBtn" type="button" class="profile-btn">
+                        <span class="profile-avatar">👤</span>
+                        <span id="profileName">My Profile</span>
+                        <span>⌄</span>
+                    </button>
 
-    <h2>Animal Management</h2>
+                    <div id="profileDropdown" class="profile-dropdown" hidden>
+                        <h3 id="profileFullName"></h3>
+                        <p id="profileEmail"></p>
+                        <button id="profileLogoutBtn" type="button">
+                            Logout
+                        </button>
+                    </div>
+                </div>
+            </header>
 
-    <button type="button" id="refreshAnimals">
-        Refresh Animals
-    </button>
-    <button type="button" id="showAnimalTrash">
-        Recently Deleted Animals
-    </button>
-    <button id="logoutBtn" type="button">Logout</button>
+            <!-- OVERVIEW -->
+            <section id="overview" class="dashboard-section">
+                <div class="welcome-panel">
+                    <div>
+                        <p class="eyebrow">YOUR FARM AT A GLANCE</p>
+                        <h2 id="welcomeMessage">Welcome!</h2>
+                        <p>Manage your animals and keep track of their health.</p>
+                    </div>
+                    <div class="welcome-icon">🌱</div>
+                </div>
+            </section>
 
-    <p id="animalListMessage" aria-live="polite">
-        Animals haven't loaded yet.
-    </p>
+            <!-- REGISTER ANIMAL -->
+            <section id="register-section" class="dashboard-section">
+                <div class="section-heading">
+                    <div>
+                        <p class="eyebrow">GET STARTED</p>
+                        <h2>Register an Animal</h2>
+                        <p>Add a new animal to your livestock records.</p>
+                    </div>
+                </div>
 
+                <div class="content-card">
+                    <form id="animalForm" class="animal-form">
 
+                        <div class="form-group">
+                            <label for="name">Animal Name</label>
+                            <input type="text" id="name" placeholder="Enter animal name" required>
+                        </div>
 
-    <div id="animalList"></div>
+                        <div class="form-group">
+                            <label for="type">Animal Type</label>
+                            <select id="type" required>
+                                <option value="">Select type</option>
+                                <option value="Cow">Cow</option>
+                                <option value="Buffalo">Buffalo</option>
+                                <option value="Goat">Goat</option>
+                                <option value="Sheep">Sheep</option>
+                            </select>
+                        </div>
 
-    <div id="animalTrashContainer" hidden></div>
+                        <div class="form-group">
+                            <label for="breed">Breed</label>
+                            <input type="text" id="breed" placeholder="Enter breed" required>
+                        </div>
 
+                        <button type="submit" class="primary-btn">
+                            + Register Animal
+                        </button>
+                    </form>
 
-    <hr>
+                    <p id="message" class="status-message"></p>
+                </div>
+            </section>
 
-    <h2>Vaccination Overview</h2>
+            <!-- ANIMAL MANAGEMENT -->
+            <section id="animals-section" class="dashboard-section">
+                <div class="section-heading section-heading-row">
+                    <div>
+                        <p class="eyebrow">YOUR LIVESTOCK</p>
+                        <h2>Animal Management</h2>
+                        <p>View and manage your registered animals.</p>
+                    </div>
 
-    <button type="button" id="refreshVaccinations">
-        Refresh overview
-    </button>
+                    <div class="section-actions">
+                        <button type="button" id="refreshAnimals" class="secondary-btn">
+                            ↻ Refresh Animals
+                        </button>
 
-    <p id="vaccinationMessage" aria-live="polite">
-        Vaccination overview hasn't loaded yet.
-    </p>
+                        
 
-    <div id="vaccinationSummary"></div>
+                        <button type="button" id="showAnimalTrash" class="secondary-btn">
+                            Recently Deleted
+                        </button>
+                    </div>
+                </div>
 
-    <div id="vaccinationList"></div>
+                <p id="animalListMessage" class="status-message" aria-live="polite">
+                    Animals haven't loaded yet.
+                </p>
 
+                <div id="animalList" class="animal-grid"></div>
+
+                <div id="animalTrashContainer" hidden></div>
+            </section>
+
+            <!-- VACCINATION OVERVIEW -->
+            <section id="vaccinations-section" class="dashboard-section">
+                <div class="section-heading section-heading-row">
+                    <div>
+                        <p class="eyebrow">ANIMAL HEALTH</p>
+                        <h2>Vaccination Overview</h2>
+                        <p>Keep track of vaccination schedules and due dates.</p>
+                    </div>
+
+                    <button type="button" id="refreshVaccinations" class="secondary-btn">
+                        ↻ Refresh Vaccinations
+                    </button>
+
+                    
+                </div>
+
+                <p id="vaccinationMessage" class="status-message" aria-live="polite">
+                    Vaccination overview hasn't loaded yet.
+                </p>
+
+                <div id="vaccinationSummary" class="summary-grid"></div>
+
+                <div id="vaccinationList" class="vaccination-list"></div>
+            </section>
+
+            <footer class="dashboard-footer">
+                <p>© 2026 Livestock Tracker</p>
+                <span>Built for better livestock care.</span>
+            </footer>
+
+        </main>
+    </div>
 
     <script src="app.js" defer></script>
 </body>

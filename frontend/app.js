@@ -9,6 +9,23 @@ const animalForm = document.querySelector("#animalForm");
 const message = document.querySelector("#message");
 // Express backend address. Update this IP if the Mac joins a different network.
 const API_BASE_URL = "http://127.0.0.1:3000";
+// Automatically clear temporary success messages.
+const messageTimers = new WeakMap();
+
+function showTemporaryMessage(element, text, duration = 3000) {
+    clearTimeout(messageTimers.get(element));
+
+    element.textContent = text;
+    element.hidden = false;
+
+    const timer = setTimeout(() => {
+        element.textContent = "";
+        element.hidden = true;
+        messageTimers.delete(element);
+    }, duration);
+
+    messageTimers.set(element, timer);
+}
 //to check whether the user is logged in or not 
 async function checkSession() {
     try {
@@ -32,6 +49,37 @@ async function checkSession() {
         return false;
     }
 }
+//welcome message 
+async function loadWelcomeMessage() {
+    try {
+        const response = await fetch(`${API_BASE_URL}/api/auth/me`, {
+            credentials: "include"
+        });
+
+        if (!response.ok) {
+            return;
+        }
+
+        const data = await response.json();
+
+        document.getElementById("profileName").textContent = data.user.name;
+        document.getElementById("profileFullName").textContent = data.user.name;
+        document.getElementById("profileEmail").textContent = data.user.email;
+
+        document.getElementById("welcomeMessage").textContent =
+            `Welcome back, ${data.user.name}! 👋`;
+
+    } catch (error) {
+        console.error("Error loading user details:", error);
+    }
+}
+//user section
+const profileBtn = document.getElementById("profileBtn");
+const profileDropdown = document.getElementById("profileDropdown");
+
+profileBtn.addEventListener("click", () => {
+    profileDropdown.hidden = !profileDropdown.hidden;
+});
 
 // Intercept submission to send JSON to the backend without reloading the page.
 animalForm.addEventListener("submit", async (event) => {
@@ -90,10 +138,25 @@ const vaccinationSummary = document.querySelector("#vaccinationSummary");
 const vaccinationList = document.querySelector("#vaccinationList");
 //executes when we click refresh overview button
 // Load the overview when the user clicks Refresh Overview.
-refreshVaccinations.addEventListener("click", loadVaccinationOverview);
+refreshVaccinations.addEventListener("click", async () => {
+    if (refreshVaccinations.textContent === "Hide Overview") {
+        vaccinationSummary.replaceChildren();
+        vaccinationList.replaceChildren();
+        vaccinationMessage.textContent = "";
+        vaccinationMessage.hidden = true;
+
+        refreshVaccinations.textContent = "↻ Refresh Overview";
+        return;
+    }
+
+    await loadVaccinationOverview();
+
+    refreshVaccinations.textContent = "Hide Overview";
+});
 
 // Fetches the overview, calculates totals, and renders one summary card per animal.
 async function loadVaccinationOverview() {
+    vaccinationMessage.hidden = false;
     vaccinationMessage.textContent = "Loading vaccination overview...";
     vaccinationSummary.replaceChildren();
     vaccinationList.replaceChildren();
@@ -197,7 +260,20 @@ const showAnimalTrash = document.querySelector("#showAnimalTrash");
 const animalTrashContainer = document.querySelector("#animalTrashContainer");
 
 // Reload the active animal list when the user clicks Refresh Animals.
-refreshAnimals.addEventListener("click", loadAnimals);
+refreshAnimals.addEventListener("click", async () => {
+    if (refreshAnimals.textContent === "Hide Animals") {
+        animalList.replaceChildren();
+        animalListMessage.textContent = "";
+        animalListMessage.hidden = true;
+
+        refreshAnimals.textContent = "↻ Refresh Animals";
+        return;
+    }
+
+    await loadAnimals();
+
+    refreshAnimals.textContent = "Hide Animals";
+});
 // Show or hide the recently deleted animals section.
 showAnimalTrash.addEventListener("click", async () => {
     console.log("Recently Deleted button clicked!");
@@ -215,6 +291,7 @@ showAnimalTrash.addEventListener("click", async () => {
 
 // Fetches active animals and creates an interactive card for each result.
 async function loadAnimals() {
+    animalListMessage.hidden = false;
     console.log("loadanimals() called");
     animalListMessage.textContent = "Loading animals...";
     animalList.replaceChildren();
@@ -251,13 +328,6 @@ async function loadAnimals() {
             const heading = document.createElement("h3");
             heading.textContent = animal.name;
 
-            const details = document.createElement("p");
-            details.textContent =
-                `Type: ${animal.type} | ` +
-                `Breed: ${animal.breed} | ` +
-                `ID: ${animal.id}`;
-
-
             const viewButton = document.createElement("button");
             viewButton.type = "button";
             viewButton.textContent = "View Details";
@@ -265,6 +335,7 @@ async function loadAnimals() {
             const deleteButton = document.createElement("button");
             deleteButton.type = "button";
             deleteButton.textContent = "Delete";
+            deleteButton.classList.add("danger-btn");
 
             // Deletes an animal using soft deletion.
             // The confirmation is shown before disabling the button.
@@ -641,6 +712,7 @@ async function loadAnimals() {
                 const cancelButton = document.createElement("button");
                 cancelButton.type = "button";
                 cancelButton.textContent = "Cancel";
+                cancelButton.classList.add("neutral-btn");
 
                 cancelButton.addEventListener("click", () => {
                     editContainer.hidden = true;
@@ -698,10 +770,6 @@ async function loadAnimals() {
 
                         heading.textContent = animal.name;
 
-                        details.textContent =
-                            `Type: ${animal.type} | ` +
-                            `Breed: ${animal.breed} | ` +
-                            `ID: ${animal.id}`;
 
                         editContainer.hidden = true;
 
@@ -751,7 +819,7 @@ async function loadAnimals() {
             // to the animal card.
             card.append(
                 heading,
-                details,
+
 
                 // Buttons
                 viewButton,
@@ -843,6 +911,7 @@ async function loadAnimalTrash() {
             const permanentDelete = document.createElement("button");
             permanentDelete.type = "button";
             permanentDelete.textContent = "Delete Permenantly";
+            permanentDelete.classList.add("danger-btn");
 
             // Restore the animal when the button is clicked.
             restoreButton.addEventListener("click", async () => {
@@ -1080,6 +1149,7 @@ async function loadHealthRecords(animalId, healthContainer) {
                             `${API_BASE_URL}/api/health-records/${record.id}`,
                             {
                                 method: "DELETE",
+                                credentials: "include"
 
                             }
                         );
@@ -1730,25 +1800,15 @@ async function loadVaccinationTrashRecords(
     }
 }
 //js logic to logout 
-const logoutBtn = document.getElementById("logoutBtn");
+document.getElementById("profileLogoutBtn").addEventListener("click", async () => {
+    const confirmed = confirm("Are you sure you want to log out?");
+    if (!confirmed) return;
 
-logoutBtn.addEventListener("click", async () => {
-
-    const confirmed = confirm(
-        "Are you sure you want to Logout?"
-    );
-
-    if (!confirmed) {
-        return;
-    }
     try {
-        const response = await fetch(
-            `${API_BASE_URL}/api/auth/logout`,
-            {
-                method: "POST",
-                credentials: "include"
-            }
-        );
+        const response = await fetch(`${API_BASE_URL}/api/auth/logout`, {
+            method: "POST",
+            credentials: "include"
+        });
 
         const data = await response.json();
 
@@ -1763,3 +1823,14 @@ logoutBtn.addEventListener("click", async () => {
         alert(error.message);
     }
 });
+//function to call the checksession() which confirms whether the user is logged in or not
+async function initializeDashboard() {
+    const authenticated = await checkSession();
+
+    if (!authenticated) {
+        return;
+    }
+    await loadWelcomeMessage();
+}
+//calling initializedashboard function
+initializeDashboard();

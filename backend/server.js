@@ -754,7 +754,7 @@ app.patch("/api/health-records/:id/restore",isAuthenticated, (req, res) => {
 
 
 //To get/retrieve vaccination records
-app.get("/api/animals/:id/vaccinations", (req, res) => {
+app.get("/api/animals/:id/vaccinations",isAuthenticated, (req, res) => {
     // 1. Get animal ID
     const animalId = Number(req.params.id);
 
@@ -768,8 +768,8 @@ app.get("/api/animals/:id/vaccinations", (req, res) => {
     // 3. Check whether animal exists and is active
     const animal = db.prepare(`
         SELECT id FROM animals
-        WHERE id = ? AND is_active = 1
-    `).get(animalId);
+        WHERE id = ? AND is_active = 1 AND user_id=?
+    `).get(animalId,req.session.userId);
 
     if (!animal) {
         return res.status(404).json({
@@ -790,7 +790,7 @@ app.get("/api/animals/:id/vaccinations", (req, res) => {
     res.status(200).json(records);
 });
 //to input vaccination records
-app.post("/api/animals/:id/vaccinations", (req, res) => {
+app.post("/api/animals/:id/vaccinations",isAuthenticated, (req, res) => {
     // 1. Get animal ID
     const animalId = Number(req.params.id);
 
@@ -804,8 +804,8 @@ app.post("/api/animals/:id/vaccinations", (req, res) => {
     // 3. Check if animal exists and is active
     const animal = db.prepare(`
         SELECT id FROM animals
-        WHERE id = ? AND is_active = 1
-    `).get(animalId);
+        WHERE id = ? AND is_active = 1 AND user_id=?
+    `).get(animalId,req.session.userId);
 
     if (!animal) {
         return res.status(404).json({
@@ -905,7 +905,7 @@ app.post("/api/animals/:id/vaccinations", (req, res) => {
 });
 
 //to update existing vacination records
-app.patch("/api/vaccinations/:id", (req, res) => {
+app.patch("/api/vaccinations/:id",isAuthenticated, (req, res) => {
 
     // 1. Get vaccination record ID
     const recordId = Number(req.params.id);
@@ -923,8 +923,8 @@ app.patch("/api/vaccinations/:id", (req, res) => {
         JOIN animals
         ON vaccination_records.animal_id = animals.id
         WHERE vaccination_records.id = ?
-        AND animals.is_active = 1
-    `).get(recordId);
+        AND animals.is_active = 1 AND user_id=?
+    `).get(recordId,req.session.userId);
 
     if (!existingRecord) {
         return res.status(404).json({
@@ -1030,7 +1030,7 @@ app.patch("/api/vaccinations/:id", (req, res) => {
 });
 
 //to delete vaccination records
-app.delete("/api/vaccinations/:id", (req, res) => {
+app.delete("/api/vaccinations/:id",isAuthenticated, (req, res) => {
     const recordId = Number(req.params.id);
 
     if (!Number.isInteger(recordId) || recordId <= 0) {
@@ -1045,8 +1045,8 @@ app.delete("/api/vaccinations/:id", (req, res) => {
         JOIN animals
         ON vaccination_records.animal_id=animals_id
         WHERE vaccination_records.id=?
-        AND animals.is_active=1
-    `).get(recordId);
+        AND animals.is_active=1 AND user_id=?
+    `).get(recordId,req.session.userId);
     //checking if record exists
     if (!existingRecord) {
         return res.status(404).json({
@@ -1067,7 +1067,7 @@ app.delete("/api/vaccinations/:id", (req, res) => {
     });
 });
 //to see an animal's vaccination record to trash
-app.get("/api/animals/:id/vaccinations/trash", (req, res) => {
+app.get("/api/animals/:id/vaccinations/trash",isAuthenticated, (req, res) => {
     const animalID = Number(req.params.id);
 
     if (!Number.isInteger(animalID) || animalID <= 0) {
@@ -1077,8 +1077,8 @@ app.get("/api/animals/:id/vaccinations/trash", (req, res) => {
     }
     const animal = db.prepare(`
         SELECT id FROM animals
-        WHERE id=? AND is_active=1
-    `).get(animalID);
+        WHERE id=? AND is_active=1 AND user_id=?
+    `).get(animalID,req.session.userId);
 
     if (!animal) {
         return res.status(404).json({
@@ -1098,7 +1098,7 @@ app.get("/api/animals/:id/vaccinations/trash", (req, res) => {
 });
 
 //to restore animal's vaccination records
-app.patch("/api/vaccination_records/:id/restore", (req, res) => {
+app.patch("/api/vaccination_records/:id/restore",isAuthenticated, (req, res) => {
     const recordId = Number(req.params.id);
 
     if (!Number.isInteger(recordId) || recordId <= 0) {
@@ -1114,8 +1114,8 @@ app.patch("/api/vaccination_records/:id/restore", (req, res) => {
             ON vaccination_records.animal_id=animals.id
             WHERE vaccination_records.id=?
             AND animals.is_active=1
-            AND vaccination_records.is_active=0
-            `).get(recordId);
+            AND vaccination_records.is_active=0 AND user_id=?
+            `).get(recordId,req.session.userId);
 
     if (!existingRecord) {
         return res.status(404).json({
@@ -1138,7 +1138,7 @@ app.patch("/api/vaccination_records/:id/restore", (req, res) => {
 
 
 //vaccination overview of all the animals
-app.get("/api/vaccinations/overview", (req, res) => {
+app.get("/api/vaccinations/overview",isAuthenticated, (req, res) => {
 
     const animals = db.prepare(`
         WITH ranked AS (
@@ -1154,7 +1154,7 @@ app.get("/api/vaccinations/overview", (req, res) => {
                 ) AS rn
             FROM vaccination_records vr
             JOIN animals a ON a.id = vr.animal_id
-            WHERE a.is_active = 1
+            WHERE a.is_active = 1 AND a.user_id=?
         ),
 
         latest AS (
@@ -1216,12 +1216,12 @@ app.get("/api/vaccinations/overview", (req, res) => {
         LEFT JOIN latest l
             ON a.id = l.animal_id
 
-        WHERE a.is_active = 1
+        WHERE a.is_active = 1 AND a.user_id=?
 
         GROUP BY a.id, a.name, a.type, a.breed
 
         ORDER BY a.id
-    `).all();
+    `).all(req.session.userId,req.session.userId);
 
     res.status(200).json(animals);
 });
